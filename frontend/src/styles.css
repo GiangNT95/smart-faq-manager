@@ -1,0 +1,319 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f8fa, #14161a);
+  --card: light-dark(#ffffff, #1d2026);
+  --ink: light-dark(#1b1e23, #e8eaee);
+  --muted: light-dark(#5f6672, #9aa1ad);
+  --line: light-dark(#dde1e7, #2e333b);
+  --accent: #2f5bea;
+  --error: #c62828;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.app {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 18px;
+  margin: 24px 0 8px;
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.identity label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+}
+
+input,
+select,
+textarea {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+nav button {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+nav button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.card p {
+  margin: 0 0 6px;
+}
+
+form.card {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.muted,
+small {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+.demo-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.api.up {
+  color: #2e7d32;
+}
+
+.api.down {
+  color: var(--error);
+}
+
+.status {
+  display: inline-block;
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+
+.status.answered {
+  border-color: #2e7d32;
+  color: #2e7d32;
+}
+
+.status.rejected {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+h3 {
+  font-size: 16px;
+  margin: 0;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+button.danger {
+  background: var(--error);
+}
+
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+button.back {
+  margin: 16px 0 8px;
+}
+
+button.item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+}
+
+button.item:hover {
+  border-color: var(--accent);
+}
+
+.stack {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.review {
+  display: grid;
+  gap: 12px;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.no-draft {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.sources li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.warning {
+  color: #b26a00;
+}
+
+.notice {
+  color: #2e7d32;
+  margin: 12px 0 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.stats dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+form.card label {
+  display: grid;
+  gap: 4px;
+}
+
+input.search {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+button.danger-link {
+  color: var(--error);
+}
+
+.pre-line {
+  white-space: pre-line;
+}

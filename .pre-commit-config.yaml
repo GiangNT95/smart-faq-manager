@@ -1,0 +1,19 @@
+# pip install pre-commit && pre-commit install
+# Run `pre-commit autoupdate` once to pin the latest ruff hook version.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/
+  - repo: local
+    hooks:
+      - id: frontend-checks
+        name: frontend lint and format
+        entry: bash -c "cd frontend && npm run lint && npm run format:check"
+        language: system
+        files: ^frontend/
+        pass_filenames: false
