@@ -78,6 +78,8 @@ def review_question(
 
     if action in (ReviewAction.APPROVE, ReviewAction.EDIT) and draft is None:
         raise ConflictError(f"There is no draft to {action}; use 'write' instead")
+    if action in (ReviewAction.APPROVE, ReviewAction.EDIT) and body.suggestion_id != suggestion.id:
+        raise ConflictError("The draft has changed since you opened this question")
 
     if action == ReviewAction.APPROVE:
         final_answer = draft
@@ -103,7 +105,9 @@ def review_question(
     entry = None
     if body.add_to_faq:  # ReviewCreate forbids it for reject
         entry = KbEntry(
-            question=question.text, answer=final_answer, created_from_question_id=question.id
+            question=body.faq_question.strip(),
+            answer=final_answer,
+            created_from_question_id=question.id,
         )
         db.add(entry)
 

@@ -1,6 +1,7 @@
 """User-facing question flow."""
 
 import logging
+from collections.abc import Callable
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -16,31 +17,43 @@ from app.services.drafting import generate_suggestion
 logger = logging.getLogger(__name__)
 
 
-def submit_question(db: Session, user: CurrentUser, text: str, llm: LLMProvider) -> QuestionOut:
-    """Saves the question, then asks the LLM for a draft for the admin.
-
-    The question is committed before the LLM call, so neither a slow or failing call
-    nor an error while saving the suggestion can lose it: at worst it waits in the
-    queue without a draft and an admin regenerates one (design doc section 4).
-    """
+def submit_question(db: Session, user: CurrentUser, text: str) -> QuestionOut:
+    """Saves the question. The draft is made later, by draft_in_background."""
     question = Question(user_id=user.id, text=text, status=QuestionStatus.PENDING_REVIEW)
     db.add(question)
     db.commit()
-    db.refresh(question)
     logger.info(
         "question_submitted",
         extra={"fields": {"question_id": question.id, "user_id": user.id}},
     )
+    out = to_question_out(question)
+    # The reads above opened a new transaction. End it, so this request does not hold
+    # a database connection while its background task runs.
+    db.commit()
+    return out
 
-    try:
-        generate_suggestion(db, question, llm)
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        logger.exception("suggestion_save_failed", extra={"fields": {"question_id": question.id}})
-        db.refresh(question)
 
-    return to_question_out(question)
+def draft_in_background(
+    session_factory: Callable[[], Session], question_id: int, llm: LLMProvider
+) -> None:
+    """Asks the LLM for a draft for the admin, after the user already has a response.
+
+    The question is already committed, so nothing here can lose it. If saving fails or
+    the process stops midway, it waits in the queue without a draft and an admin
+    regenerates one (design doc section 4).
+    """
+    with session_factory() as db:
+        try:
+            question = db.get(Question, question_id)
+            if question is None or question.status != QuestionStatus.PENDING_REVIEW:
+                return  # an admin was faster: don't pay for a call
+            generate_suggestion(db, question, llm)
+            db.commit()
+        except SQLAlchemyError:
+            db.rollback()
+            logger.exception(
+                "suggestion_save_failed", extra={"fields": {"question_id": question_id}}
+            )
 
 
 def to_question_out(question: Question) -> QuestionOut:

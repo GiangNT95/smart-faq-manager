@@ -18,9 +18,9 @@ def test_invalid_question_is_rejected(text):
 @pytest.mark.parametrize(
     "body",
     [
-        {"action": "approve"},
-        {"action": "edit", "final_answer": "Better answer"},
-        {"action": "write", "final_answer": "New answer", "add_to_faq": True},
+        {"action": "approve", "suggestion_id": 1},
+        {"action": "edit", "final_answer": "Better answer", "suggestion_id": 1},
+        {"action": "write", "final_answer": "New answer", "add_to_faq": True, "faq_question": "Q?"},
         {"action": "reject", "reason": "Out of scope"},
     ],
 )
@@ -31,11 +31,15 @@ def test_valid_reviews(body):
 @pytest.mark.parametrize(
     "body",
     [
-        {"action": "approve", "final_answer": "changed"},
-        {"action": "edit"},
+        {"action": "approve"},  # which draft?
+        {"action": "approve", "final_answer": "changed", "suggestion_id": 1},
+        {"action": "edit", "suggestion_id": 1},
+        {"action": "edit", "final_answer": "Better answer"},  # which draft?
         {"action": "write", "final_answer": "  "},
         {"action": "reject"},
-        {"action": "reject", "reason": "no", "add_to_faq": True},
+        {"action": "reject", "reason": "no", "add_to_faq": True, "faq_question": "Q?"},
+        {"action": "write", "final_answer": "New answer", "add_to_faq": True},
+        {"action": "write", "final_answer": "New", "add_to_faq": True, "faq_question": " "},
         {"action": "delete"},
     ],
 )

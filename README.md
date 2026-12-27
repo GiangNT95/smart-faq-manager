@@ -100,7 +100,7 @@ Remove this section when the work is done.
 | Admin flow: `services/reviews.py` (queue, detail, review, regenerate, stats) | Done, tested |
 | KB management: `services/kb.py` (list, create, edit, archive) | Done, tested |
 | Frontend: shell, role switcher, ask page, lists | Done |
-| Frontend: review screen (draft next to sources, approve / edit / write / reject, regenerate), stats, topic filter | Done, not browser-tested yet |
-| Frontend: KB editing (add, edit, archive, search) | Done, not browser-tested yet |
+| Frontend: review screen (draft next to sources, approve / edit / write / reject, regenerate), stats, topic filter | Done, browser-tested |
+| Frontend: KB editing (add, edit, archive, search) | Done, browser-tested |
 | Demo FAQ (`seed/kb_entries.json`, 25 entries) | Done, validated by `tests/test_seed_data.py` |
 | Evaluation set (`eval/eval_set.json`, 35 cases) | Done; mock scores 14/35, Claude not run yet |

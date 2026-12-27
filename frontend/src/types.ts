@@ -27,6 +27,7 @@ export interface KbEntry {
 }
 
 export interface Suggestion {
+  id: number;
   draft: string | null;
   cited_entry_ids: number[];
   reason: string | null;
@@ -65,7 +66,9 @@ export interface ReviewCreate {
   action: ReviewAction;
   final_answer?: string;
   reason?: string;
+  suggestion_id?: number;
   add_to_faq?: boolean;
+  faq_question?: string;
 }
 
 export interface Stats {

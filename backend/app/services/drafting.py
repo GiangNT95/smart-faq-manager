@@ -20,6 +20,9 @@ def generate_suggestion(db: Session, question: Question, llm: LLMProvider) -> Su
     draft=None and error set on failure), so the question stays in the admin queue
     (design doc section 4, Reliability). The question must already be flushed or
     committed; the caller commits this function's changes.
+
+    Commits once before the LLM call, to give the database connection back to the
+    pool: otherwise a few slow calls would use up the pool and block every request.
     """
     entries = [
         KbEntryForPrompt(id=e.id, question=e.question, answer=e.answer)
@@ -33,6 +36,7 @@ def generate_suggestion(db: Session, question: Question, llm: LLMProvider) -> Su
         return _save(db, question, suggestion, outcome="no_draft")
 
     topics = question_repo.list_topics(db)
+    db.commit()
     try:
         response = llm.draft_answer(question.text, entries, topics)
     except LLMError as exc:

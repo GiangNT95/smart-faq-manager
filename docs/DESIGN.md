@@ -19,12 +19,12 @@ The brief is a single overview paragraph, so these are my own assumptions:
 Stack: React, Python (FastAPI), PostgreSQL, Docker Compose. The LLM is Claude (`claude-opus-5-5`) through the official Anthropic SDK, behind an interface so the provider can be swapped. `LLM_PROVIDER=mock` runs the app without credentials, using simple keyword matching.
 
 ### Flow
-1. User submits a question. It is saved as `pending_review`.
+1. User submits a question. It is saved as `pending_review` and the user gets a response at once; the next two steps run in the background.
 2. One LLM call receives the question and all FAQ entries, and drafts an answer using only those entries, citing the ones it used.
 3. The server validates the output and saves it as a suggestion. The user sees "waiting for review".
 4. Admin sees the draft next to the cited entries, then approves it, edits it, writes a new answer, or rejects with a reason.
 5. The user sees the approved answer, or the rejection reason.
-6. When approving, admin can **add the pair to the FAQ**. Next time a similar question comes in, the LLM already has this answer to draft from.
+6. When approving, admin can **add the pair to the FAQ**, after checking or rewording the question. Next time a similar question comes in, the LLM already has this answer to draft from.
 
 If the FAQ does not cover the question, the LLM returns no draft instead of guessing. If the LLM call fails or returns invalid output, the question stays in the queue without a draft. Nothing reaches the user without an admin.
 
@@ -88,7 +88,7 @@ The answer a user sees is the latest `reviews.final_answer`. `reviews.had_draft`
 | `GET /questions/{id}` | Status, answer, or rejection reason |
 | `GET /admin/questions?status=&topic=` | Review queue or history, filtered by status and topic |
 | `GET /admin/questions/{id}` | Question, draft and cited entries |
-| `POST /admin/questions/{id}/review` | Approve, edit, write or reject; optionally add to FAQ |
+| `POST /admin/questions/{id}/review` | Approve, edit, write or reject; optionally add to FAQ. Approve and edit name the draft (`suggestion_id`); 409 if a newer one exists |
 | `POST /admin/questions/{id}/regenerate` | Retry the LLM draft, e.g. after an outage |
 | `GET/POST /admin/kb`, `PUT/DELETE /admin/kb/{id}` | Manage FAQ entries |
 | `GET /admin/stats` | Queue size, share of drafts approved without edits, LLM error count |
@@ -101,13 +101,16 @@ The answer a user sees is the latest `reviews.final_answer`. `reviews.had_draft`
 - Timeouts, rate-limit (429) and server (5xx, overloaded) errors are retried twice by the Anthropic SDK, with exponential backoff that honours `retry-after`. The app adds no retry loop of its own, so a failure is never retried twice over.
 - If Claude declines a request (`stop_reason: refusal`), the API re-runs it on a fallback model within the same call (server-side fallback, `fallbacks: "default"`). A refusal that remains counts as a failure.
 - After the last failure, or on output cut off at `max_tokens`, the error is saved in `suggestions.error` and the question stays in the queue without a draft. Admins can still answer it, or regenerate the draft later.
-- The question is saved before the LLM call, so a crash during the call never loses a question.
+- The question is saved and the response sent before the LLM call, so a slow provider never keeps the user waiting and a crash never loses a question.
+- The draft is made in an in-process background task (FastAPI `BackgroundTasks`). If the process stops midway, that draft is lost: the question stays in the queue without one, and an admin can regenerate it.
+- No database connection is held during the LLM call, so slow calls do not use up the connection pool.
 
 ### Security
 - Every `/admin` endpoint checks the admin role; users can read only their own questions.
 - Input is validated with Pydantic schemas; questions are limited to 1,000 characters.
 - Secrets come from environment variables. The repo has `.env.example` and no real keys.
 - Prompt injection: the model gets no tools, and its output reaches only admins, never users directly.
+- Stored prompt injection: FAQ entries are part of every prompt, so a user's text is not copied into the FAQ as is. The admin must send the wording to store (`faq_question`), and the prompt tells the model to treat FAQ entries as data. This lowers the risk; it still depends on the admin reading the text.
 - Personal data in questions: masking before the LLM call is planned, not built (section 6).
 
 ### Observability
@@ -123,7 +126,7 @@ The answer a user sees is the latest `reviews.final_answer`. `reviews.had_draft`
 | LLM drafts a new answer instead of returning a stored one | Fits each question, including multi-part ones | The draft can contain errors, so admin review is required |
 | Send the whole FAQ to the LLM, no retrieval step | Simple; handles paraphrasing | Cost and latency grow with the FAQ. Mitigated by prompt caching: the FAQ is placed at the start of the prompt and is the same in every call, so it is cached and only the question is new. The cache is rebuilt when the FAQ changes, and a very small FAQ may be below the minimum cacheable length |
 | Retries left to the Anthropic SDK | Honours `retry-after`; no code to maintain | Retry attempts appear in SDK logs (`ANTHROPIC_LOG=info`), not in the app's JSON logs |
-| LLM call runs inside the submit request | Simple; no job queue to run | Submitting takes a few seconds; long outages make requests slow until the timeout |
+| LLM call runs in an in-process background task | Submitting returns at once; no job queue to run | Drafts in progress are lost on restart (an admin regenerates them); calls share the server's thread pool, so many slow calls at once can still delay requests |
 | Evaluation set runs manually, not in CI | CI needs no API key and costs nothing | Prompt regressions are caught only when someone runs it |
 | Monolith | Fast to build and run | Parts cannot scale independently |
 | Hosted LLM API | No model to operate | Cost, latency, data leaves our system |
@@ -162,7 +165,7 @@ GitHub Actions runs on every push and pull request:
 | Symptom | Where to look | Action |
 |---|---|---|
 | New questions arrive without drafts | Logs: `llm_call` with an error outcome; `suggestions.error`; LLM error count on the admin page | Check provider status and API key. Admins keep answering manually; regenerate drafts once the provider recovers |
-| Submitting is slow | Logs: LLM `latency_ms`; SDK retries with `ANTHROPIC_LOG=info` | Usually provider latency or rate limits; a lower `LLM_EFFORT` also shortens calls. Long-term fix: move the call to a job queue (section 12) |
+| Drafts appear late | Logs: LLM `latency_ms`; SDK retries with `ANTHROPIC_LOG=info` | Usually provider latency or rate limits; a lower `LLM_EFFORT` also shortens calls. Long-term fix: move the call to a job queue (section 12) |
 | LLM cost rises | Logs and suggestions: `input_tokens` vs `cached_tokens` | Low cache hits mean the prompt prefix changes between calls (FAQ order, dynamic text) |
 | Drafts get worse | Share approved without edits drops on the admin page | Run the evaluation set; compare against the last prompt or model change |
 | App is down | `/health` and container logs | Check database connectivity and recent deploys |
@@ -188,7 +191,7 @@ To be added with the implementation.
   4. Auto-answering is enabled per topic, only where shadow mode shows it is accurate. Sensitive topics (tax, legal) stay human-reviewed, and a sample of automatic answers is audited.
 - **Grouping near-duplicate questions** so one review answers the whole group. Wrong grouping would send one answer to questions that need different ones, so groups would be suggested to the admin, never applied automatically.
 - **FAQ gaps page**: questions with no draft counted by topic, showing what to add to the FAQ first.
-- **Job queue for LLM calls** (Redis + RQ), so submitting returns immediately and the number of workers caps concurrent LLM calls. A periodic job re-queues questions stuck in drafting, and workers are idempotent. If no job may be lost, or several consumers need the same event (drafting, notifications, analytics), move to RabbitMQ with Celery; the drafting code stays the same.
+- **Job queue for LLM calls** (Redis + RQ) in place of the in-process background task, so drafts survive a restart and the number of workers caps concurrent LLM calls. A periodic job re-queues questions stuck in drafting, and workers are idempotent. If no job may be lost, or several consumers need the same event (drafting, notifications, analytics), move to RabbitMQ with Celery; the drafting code stays the same.
 - **Retrieval step** (hybrid keyword and vector search, e.g. pgvector) before the LLM, sending only the top entries, once the evaluation set or cost and latency show that sending the whole FAQ no longer works.
 - **Multiple clients**: a `tenant_id` on every table and one knowledge base per client.
 - **Cloud deployment**: container images on a managed container service, managed PostgreSQL, secrets in a secret manager, logs and metrics in a central platform, infrastructure as code (Terraform).

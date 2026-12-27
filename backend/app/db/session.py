@@ -16,4 +16,10 @@ def get_db() -> Iterator[Session]:
         yield db
 
 
+def get_session_factory() -> sessionmaker[Session]:
+    """For background tasks: they outlive the request, so they open their own session."""
+    return SessionLocal
+
+
 DbDep = Annotated[Session, Depends(get_db)]
+SessionFactoryDep = Annotated[sessionmaker[Session], Depends(get_session_factory)]

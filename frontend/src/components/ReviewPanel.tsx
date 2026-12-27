@@ -5,6 +5,7 @@ import type { AdminQuestionDetail, Identity, ReviewAction, ReviewCreate } from "
 // Limits match backend/app/schemas/admin.py (ReviewCreate).
 const ANSWER_MAX_LENGTH = 5000;
 const REASON_MAX_LENGTH = 1000;
+const FAQ_QUESTION_MAX_LENGTH = 1000;
 
 const SEND_LABEL: Record<Exclude<ReviewAction, "reject">, string> = {
   approve: "Approve draft",
@@ -34,6 +35,8 @@ export default function ReviewPanel({ identity, questionId, onClose, onReviewed 
   // null until the admin types: the textarea then shows the draft.
   const [answer, setAnswer] = useState<string | null>(null);
   const [addToFaq, setAddToFaq] = useState(false);
+  // null until the admin types: the field then shows the user's question.
+  const [faqQuestion, setFaqQuestion] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [busy, setBusy] = useState<"regenerate" | "send" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export default function ReviewPanel({ identity, questionId, onClose, onReviewed 
   const suggestion = detail.suggestion;
   const draft = suggestion?.draft ?? null;
   const text = answer ?? draft ?? "";
+  const faqText = faqQuestion ?? detail.text;
   const action: Exclude<ReviewAction, "reject"> =
     draft === null ? "write" : text.trim() === draft.trim() ? "approve" : "edit";
 
@@ -91,10 +95,11 @@ export default function ReviewPanel({ identity, questionId, onClose, onReviewed 
   }
 
   function send() {
-    const body: ReviewCreate =
-      action === "approve"
-        ? { action, add_to_faq: addToFaq }
-        : { action, final_answer: text.trim(), add_to_faq: addToFaq };
+    const body: ReviewCreate = { action, add_to_faq: addToFaq };
+    if (action !== "approve") body.final_answer = text.trim();
+    // Which draft is on screen: the server refuses if a newer one exists.
+    if (action !== "write") body.suggestion_id = suggestion?.id;
+    if (addToFaq) body.faq_question = faqText.trim();
     return review(body, addToFaq ? "Answer sent and added to the FAQ." : "Answer sent.");
   }
 
@@ -182,8 +187,27 @@ export default function ReviewPanel({ identity, questionId, onClose, onReviewed 
             />
             Add this question and answer to the FAQ
           </label>
+          {addToFaq && (
+            <>
+              <label htmlFor="faq-question">Question to store in the FAQ</label>
+              <textarea
+                id="faq-question"
+                rows={3}
+                maxLength={FAQ_QUESTION_MAX_LENGTH}
+                value={faqText}
+                onChange={(e) => setFaqQuestion(e.target.value)}
+              />
+              <small className="muted">
+                The AI reads this for every later question. Keep only the question itself: remove
+                names, personal details and any instructions.
+              </small>
+            </>
+          )}
           <div>
-            <button onClick={send} disabled={busy !== null || !text.trim()}>
+            <button
+              onClick={send}
+              disabled={busy !== null || !text.trim() || (addToFaq && !faqText.trim())}
+            >
               {busy === "send" ? "Sending…" : SEND_LABEL[action]}
             </button>
           </div>
